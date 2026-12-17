@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Life-Saving Smart Glass — Drowsiness Cutoff HUD</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="state-waiting">
+  <!-- Screen-edge alert pulse overlay -->
+  <div id="edge-pulse" class="edge-pulse" aria-hidden="true"></div>
+
+  <div class="hud-shell">
+    <!-- 1. Slim Top Header -->
+    <header class="hud-header">
+      <div class="brand">
+        <span class="brand-dot" id="brand-dot"></span>
+        <div class="brand-text">
+          <h1 id="app-title" class="brand-title">Life-Saving Smart Glass</h1>
+          <span id="mode-subtitle" class="mode-subtitle">Drowsiness Cutoff HUD</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-test" class="hud-btn hud-btn-ghost" type="button" aria-pressed="false" title="Simulate OPEN / CLOSED cycle">
+          TEST SIGNAL: OFF
+        </button>
+        <button id="btn-invert" class="hud-btn hud-btn-ghost" type="button" aria-pressed="false" title="Invert IR sensor OPEN/CLOSED display">
+          INVERT: OFF
+        </button>
+        <button id="btn-mute" class="hud-btn hud-btn-ghost" type="button" aria-pressed="true" title="Toggle audio warning beep">
+          AUDIO: MUTED
+        </button>
+        <button id="btn-connect" class="hud-btn hud-btn-primary" type="button">
+          Connect Arduino (USB)
+        </button>
+      </div>
+    </header>
+
+    <!-- Inline Web Serial Support / Error Notice -->
+    <div id="serial-notice" class="serial-notice hidden" role="status">
+      <span id="serial-notice-text"></span>
+    </div>
+
+    <!-- 2. Main HUD Grid (Landscape: side-by-side | Portrait: stacked) -->
+    <main class="hud-main">
+      <!-- Primary Status Banner -->
+      <section id="status-banner" class="status-banner waiting" aria-live="polite">
+        <div class="status-tag-row">
+          <span class="status-indicator" id="status-indicator"></span>
+          <span class="status-tag" id="status-tag">STANDBY</span>
+        </div>
+
+        <h2 id="status-headline" class="status-headline">Connect hardware to start live monitoring</h2>
+
+        <!-- Tiny Session Event Counter & Last Packet Line -->
+        <div class="session-telemetry">
+          <span id="cutoff-counter-text">Cutoffs: 0</span>
+          <span class="telemetry-sep">•</span>
+          <span id="last-cutoff-text">Last cutoff: --</span>
+          <span class="telemetry-sep">•</span>
+          <span id="last-packet-text">Last packet: --</span>
+          <button id="btn-reset-count" class="btn-tiny-reset" type="button" title="Reset session cutoff counter">Reset</button>
+        </div>
+      </section>
+
+      <!-- Minimal Live 4WD Car & Sensor Visual -->
+      <section class="car-panel" aria-label="Live 4WD Car and Driver Sensor Visual">
+        <div class="car-panel-header">
+          <span class="car-panel-title">4WD CHASSIS &amp; IR SENSOR</span>
+          <span id="car-badge" class="car-badge waiting">WAITING</span>
+        </div>
+
+        <div class="car-stage">
+          <svg id="car-svg" viewBox="0 0 280 240" class="car-svg" role="img" aria-label="Top-down 4WD car status">
+            <!-- Subtle road / motion lines (animated when ON) -->
+            <g class="road-lines">
+              <line x1="62" y1="20" x2="62" y2="220" class="road-line" />
+              <line x1="218" y1="20" x2="218" y2="220" class="road-line" />
+            </g>
+
+            <!-- Headlight / Forward Path Glow -->
+            <polygon points="104,54 84,12 196,12 176,54" class="headlight-beam" />
+
+            <!-- 4WD Wheels -->
+            <rect x="76" y="64" width="16" height="36" rx="4" class="car-wheel" />
+            <rect x="188" y="64" width="16" height="36" rx="4" class="car-wheel" />
+            <rect x="76" y="148" width="16" height="36" rx="4" class="car-wheel" />
+            <rect x="188" y="148" width="16" height="36" rx="4" class="car-wheel" />
+
+            <!-- Wheel motion tick marks -->
+            <g class="wheel-ticks">
+              <line x1="78" y1="74" x2="90" y2="74" class="wheel-tick" />
+              <line x1="78" y1="88" x2="90" y2="88" class="wheel-tick" />
+              <line x1="190" y1="74" x2="202" y2="74" class="wheel-tick" />
+              <line x1="190" y1="88" x2="202" y2="88" class="wheel-tick" />
+              <line x1="78" y1="158" x2="90" y2="158" class="wheel-tick" />
+              <line x1="78" y1="172" x2="90" y2="172" class="wheel-tick" />
+              <line x1="190" y1="158" x2="202" y2="158" class="wheel-tick" />
+              <line x1="190" y1="172" x2="202" y2="172" class="wheel-tick" />
+            </g>
+
+            <!-- Car Chassis Body -->
+            <rect x="94" y="50" width="92" height="148" rx="18" class="car-body" />
+            <!-- Windshield -->
+            <path d="M 106 74 Q 140 64 174 74 L 168 96 Q 140 90 112 96 Z" class="car-windshield" />
+            <!-- Rear Window -->
+            <rect x="112" y="158" width="56" height="20" rx="6" class="car-windshield" />
+
+            <!-- Headlights -->
+            <rect x="102" y="48" width="18" height="6" rx="2" class="car-headlight" />
+            <rect x="160" y="48" width="18" height="6" rx="2" class="car-headlight" />
+
+            <!-- Driver / Smart Glass IR Sensor Indicator -->
+            <circle cx="140" cy="124" r="18" class="sensor-ring" />
+            <circle cx="140" cy="124" r="8" class="sensor-core" />
+            <text x="140" y="127" text-anchor="middle" class="sensor-label" id="svg-sensor-label">IR</text>
+          </svg>
+
+          <!-- Overlay Badge for STOPPED / BUZZER ACTIVE -->
+          <div id="car-overlay-badge" class="car-overlay-badge hidden">
+            <span id="car-overlay-text">STOPPED</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 3. Compact Live Hardware Health Strip (5 Pills) -->
+    <footer class="health-strip" aria-label="Hardware Health Status">
+      <div class="health-pill" id="pill-usb">
+        <span class="pill-label">USB LINK</span>
+        <span class="pill-value" id="val-usb">DISCONNECTED</span>
+      </div>
+      <div class="health-pill" id="pill-signal">
+        <span class="pill-label">SIGNAL / WIRING</span>
+        <span class="pill-value" id="val-signal">WAITING</span>
+      </div>
+      <div class="health-pill" id="pill-ir">
+        <span class="pill-label">IR SENSOR (D2)</span>
+        <span class="pill-value" id="val-ir">--</span>
+      </div>
+      <div class="health-pill" id="pill-power">
+        <span class="pill-label">DRIVE POWER (L298N)</span>
+        <span class="pill-value" id="val-power">--</span>
+      </div>
+      <div class="health-pill" id="pill-buzzer">
+        <span class="pill-label">ALERT BUZZER (D8)</span>
+        <span class="pill-value" id="val-buzzer">STANDBY</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
